@@ -1,0 +1,28 @@
+# Personal mail and anything derived from it. Never commit these.
+*.mbox
+*.zip
+*.csv
+takeout*/
+data/
+results*
+triage*.json
+*.sqlite
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Desktop app builds (made in CI by packaging/forget-me.spec)
+build/
+dist/
+
+# OS
+.DS_Store
+
+# Docs and plans are kept local, not in the repo.
+docs/
+
+# Claude Code: per-user and per-session files
+.claude/settings.local.json
+.claude/worktrees/

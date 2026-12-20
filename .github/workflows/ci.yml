@@ -1,0 +1,86 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    timeout-minutes: 20
+    # Pinned: ubuntu-latest is now 26.04, which has no setup-python build of Python 3.9.
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit and HTTP tests (no network, synthetic data only)
+        working-directory: backend
+        run: python -m unittest discover -s tests -v
+
+  desktop-platforms:
+    timeout-minutes: 20
+    # The desktop app runs natively on macOS and Windows, so the suite runs there too.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit and HTTP tests (no network, synthetic data only)
+        working-directory: backend
+        run: python -m unittest discover -s tests -v
+
+  no-personal-data-in-repo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail if mail exports or triage data are tracked
+        run: |
+          tracked=$(git ls-files | grep -E '\.(mbox|zip|csv)$|(^|/)data/|triage[^/]*\.json$' || true)
+          if [ -n "$tracked" ]; then
+            echo "Personal data files are tracked:"; echo "$tracked"; exit 1
+          fi
+
+  containers:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    needs: [tests]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build both images
+        run: |
+          docker build --target app -t forget-me-app:ci .
+          docker build --target proxy -t forget-me-proxy:ci .
+      - name: Compose config is valid
+        run: docker compose config --quiet
+      - name: Start and check isolation
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: 127.0.0.1:8765' http://127.0.0.1:8765/ || true)
+            [ "$code" = "200" ] && break
+            sleep 1
+          done
+          echo "Served page: HTTP $code"
+          test "$code" = "200"
+          # Only the proxy is published, and only on loopback.
+          docker compose port proxy 8080 | grep -qx '127.0.0.1:8765'
+          # The app must NOT be able to reach the internet.
+          if docker compose exec -T app python3 -c "import urllib.request as u; u.urlopen('https://example.com', timeout=5)" 2>/dev/null; then
+            echo "App reached the internet: isolation is broken"; exit 1
+          fi
+          echo "Outbound request from the app failed, as required."
+      - name: Stop
+        if: always()
+        run: docker compose down -v

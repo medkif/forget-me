@@ -1,0 +1,4 @@
+# Build-time only, installed on the GitHub Actions runner by release.yml.
+# Never installed on a user's machine, and nothing from pip ships in the app
+# except PyInstaller's own bootloader. Pinned to an exact version.
+pyinstaller==6.11.1

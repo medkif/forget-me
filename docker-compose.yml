@@ -1,0 +1,50 @@
+# Two containers. The app has NO network route out: its only network is
+# "internal", which Docker marks as having no external access. The proxy is the
+# only container published to the host, and only on 127.0.0.1:8765.
+#
+# Your mail export is NOT mounted into any container. Upload it in the browser.
+
+name: forget-me
+
+services:
+  app:
+    build:
+      context: .
+      target: app
+    image: forget-me-app:local
+    networks: [internal]
+    volumes:
+      - forget-me-data:/data        # triage decisions only
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "10001:10001"
+    restart: unless-stopped
+
+  proxy:
+    build:
+      context: .
+      target: proxy
+    image: forget-me-proxy:local
+    depends_on: [app]
+    networks: [edge, internal]
+    ports:
+      - "127.0.0.1:8765:8080"       # this machine's loopback only
+    read_only: true
+    tmpfs:
+      - /tmp:size=1m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "10001:10001"
+    restart: unless-stopped
+
+networks:
+  internal:
+    internal: true                  # no route to the internet
+  edge:
+    driver: bridge                  # needed only so the port can be published
+
+volumes:
+  forget-me-data:

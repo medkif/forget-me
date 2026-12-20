@@ -1,0 +1,106 @@
+name: release
+
+# Builds the desktop app with PyInstaller on GitHub's Mac and Windows machines, and
+# smoke-tests each build before it is uploaded. PyInstaller is installed on these
+# build machines only; users install nothing.
+#
+# A pull request that touches the build checks that it still builds; the builds
+# can be downloaded from the run's page for testing. A tag vX.Y.Z (matching
+# backend/forgetme/__init__.py) also makes a DRAFT pre-release with the downloads,
+# their checksums and a build-provenance attestation. Publish it by hand.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/release.yml"
+      - "backend/forgetme/desktop.py"
+      - "backend/forgetme/netguard.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15            # Apple silicon
+            asset: forget-me-macos-apple-silicon.zip
+            program: dist/Forget Me.app/Contents/MacOS/forget-me
+          - os: windows-latest
+            asset: forget-me-windows-x64.exe
+            program: dist/forget-me.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The tag matches the app's version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(cd backend && python -c "import forgetme; print(forgetme.__version__)")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $version in backend/forgetme/__init__.py"; exit 1
+          fi
+      - name: Tests
+        working-directory: backend
+        run: python -m unittest discover -s tests
+      - name: Install PyInstaller (on this build machine only)
+        # Quoted: ":all: " would otherwise read as a YAML key.
+        run: "python -m pip install --only-binary=:all: -r packaging/build-requirements.txt"
+      - name: Build
+        run: python -m PyInstaller --noconfirm --clean packaging/forget-me.spec
+      - name: Smoke test the build
+        run: python packaging/smoke_test.py "${{ matrix.program }}"
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        # ditto keeps the bundle's signature and file attributes; zip does not.
+        run: ditto -c -k --keepParent "dist/Forget Me.app" "${{ matrix.asset }}"
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: cp dist/forget-me.exe "${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # create the draft release
+      id-token: write        # sign the attestation
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Checksums
+        working-directory: assets
+        run: |
+          sha256sum forget-me-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Attest that the downloads were built here
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "assets/forget-me-*"
+      - name: Draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" \
+            --draft --prerelease --title "Forget Me $GITHUB_REF_NAME" \
+            --notes "Download the file for your computer and follow INSTALL.md. The apps are not signed by Apple or Microsoft, so your computer warns you the first time; INSTALL.md shows how to open them. Check a download with SHA256SUMS.txt, or with: gh attestation verify <file> --repo $GITHUB_REPOSITORY"

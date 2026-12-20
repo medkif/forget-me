@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forget Me</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <!-- The steps, one page each. app.js fills the list and keeps it up to date. -->
+  <nav class="side" aria-label="Steps">
+    <div class="brand">
+      <p class="app-name">Forget Me</p>
+      <p class="tagline">Find the companies that hold your data</p>
+    </div>
+    <ol id="step-list" class="step-list"></ol>
+    <p id="side-privacy" class="side-privacy">Runs on this computer. Only email headers are read, and nothing leaves this machine.</p>
+    <!-- Shown only in the desktop app, which has no terminal to stop it from. -->
+    <button id="quit" type="button" class="secondary quit" hidden>Quit Forget Me</button>
+    <p id="app-version" class="side-version"></p>
+  </nav>
+
+  <main>
+    <p id="step-count" class="step-count"></p>
+    <p id="error" class="error" role="alert"></p>
+
+    <section id="step-1" class="step" aria-labelledby="step-1-title">
+      <h1 id="step-1-title" tabindex="-1">What is your name?</h1>
+      <p class="lead">Your name and email address go into the request letters later: the name as the
+        signature, the address so each company can find your records. You type them once. They are
+        kept in this browser only.</p>
+      <label class="field-label">Your full name
+        <input id="draft-name" type="text" maxlength="100" autocomplete="name" placeholder="Your full name">
+      </label>
+      <label class="field-label">Your email address
+        <input id="draft-email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
+        <span class="hint">Use the Gmail address the export comes from. The app does not read it from your mail.</span>
+      </label>
+    </section>
+
+    <section id="step-2" class="step" aria-labelledby="step-2-title" hidden>
+      <h1 id="step-2-title" tabindex="-1"></h1>
+      <p id="welcome-intro" class="lead"></p>
+      <p id="welcome-before" class="hint"></p>
+      <ol id="welcome-steps" class="steps"></ol>
+      <p id="welcome-privacy" class="note"></p>
+    </section>
+
+    <section id="step-3" class="step" aria-labelledby="step-3-title" hidden>
+      <h1 id="step-3-title" tabindex="-1"></h1>
+      <p id="upload-intro" class="lead"></p>
+      <div class="upload-row">
+        <label id="choose-label" class="button" for="file-input">Choose .mbox file</label>
+        <input id="file-input" type="file" accept=".mbox,application/mbox" hidden>
+        <span id="drop" class="drop" tabindex="0">or drop the file here</span>
+      </div>
+      <p id="chosen" class="chosen" aria-live="polite"></p>
+      <p id="progress" class="progress" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="step-4" class="step" aria-labelledby="step-4-title" hidden>
+      <h1 id="step-4-title" tabindex="-1">Decide what to do with each company</h1>
+      <p class="lead">Choose <strong>Delete</strong> for companies that should erase your data,
+        <strong>Access request</strong> to get a copy of it, <strong>Keep</strong> for services you
+        still use, or <strong>Ignore</strong>. Start with the likely accounts. You can change a
+        decision at any time.</p>
+      <div id="summary" class="tiles"></div>
+
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search domain, name, address or note"
+               aria-label="Search">
+        <label><input type="checkbox" id="f-likely"> Likely accounts only</label>
+        <label>Decision
+          <select id="f-status">
+            <option value="">All</option>
+            <option value="none">Not decided</option>
+            <option>Delete</option>
+            <option>Access request</option>
+            <option>Keep</option>
+            <option>Ignore</option>
+          </select>
+        </label>
+      </div>
+      <details class="more">
+        <summary>More filters and export</summary>
+        <div class="toolbar">
+          <label><input type="checkbox" id="f-dormant"> Dormant</label>
+          <label><input type="checkbox" id="f-esp"> Via email service</label>
+          <label>Category
+            <select id="f-category"><option value="">All</option></select>
+          </label>
+          <span class="spacer"></span>
+          <label>Separator
+            <select id="export-delimiter">
+              <option value="comma">Comma (,)</option>
+              <option value="semicolon">Semicolon (;)</option>
+            </select>
+          </label>
+          <button id="export-csv" type="button" class="secondary">Export CSV</button>
+        </div>
+      </details>
+
+      <p id="count" class="count" aria-live="polite"></p>
+      <div id="bulk" class="bulk" hidden>
+        <span id="bulk-count" class="bulk-count" role="status"></span>
+        <label>Set decision to
+          <select id="bulk-status">
+            <option value="Delete">Delete</option>
+            <option>Access request</option>
+            <option>Keep</option>
+            <option>Ignore</option>
+            <option value="">Not decided</option>
+          </select>
+        </label>
+        <button id="bulk-apply" type="button">Apply to selected</button>
+        <button id="bulk-clear" type="button" class="secondary">Clear selection</button>
+        <span id="bulk-note" role="status"></span>
+      </div>
+      <p class="table-hint">Tick companies to set one decision for all of them. Click a company to see its details, record your decision and copy a request letter.</p>
+      <div class="table-wrap">
+        <table id="table">
+          <thead><tr id="head"></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="step-5" class="step" aria-labelledby="step-5-title" hidden>
+      <h1 id="step-5-title" tabindex="-1">Where should each request go?</h1>
+      <p class="lead">Type each company's privacy or data-protection address. It is usually on the
+        company's privacy policy page. Check every address on the company's own website.</p>
+      <p class="hint">Only companies you decided <strong>Delete</strong> appear here.</p>
+      <p id="address-progress" class="count" aria-live="polite"></p>
+      <div class="table-wrap" id="address-table-wrap">
+        <table id="address-table">
+          <thead><tr><th scope="col">Company</th><th scope="col">Privacy address</th></tr></thead>
+          <tbody id="address-rows"></tbody>
+        </table>
+      </div>
+      <p id="address-empty" class="note" hidden>No companies are decided Delete yet. Set a company's decision to Delete in step 4.</p>
+
+      <details id="privacy-search" class="more" aria-labelledby="privacy-title">
+        <summary id="privacy-title">Can't find an address? Let an AI look for it</summary>
+        <p class="hint">An AI that can search the web can look for the addresses. Use this only on the
+          companies listed here, and check every address it finds on the company's own website.</p>
+        <ol class="steps">
+          <li>Copy the prompt below.</li>
+          <li>Download the list with <strong>Find privacy emails</strong>.</li>
+          <li>Give the AI the prompt and the downloaded file. Save its answer as a CSV file.</li>
+          <li>Import that file with <strong>Import AI file</strong>. Check the addresses, tick the ones to use, then save them.</li>
+        </ol>
+        <label class="prompt-label" for="privacy-prompt">Prompt for the AI</label>
+        <textarea id="privacy-prompt" class="prompt" rows="10" readonly></textarea>
+        <div class="prompt-actions">
+          <button id="copy-prompt" type="button" class="secondary">Copy prompt</button>
+          <label>Separator
+            <select id="privacy-delimiter">
+              <option value="comma">Comma (,)</option>
+              <option value="semicolon">Semicolon (;)</option>
+            </select>
+          </label>
+          <button id="find-privacy-emails" type="button">Find privacy emails</button>
+          <button id="import-ai" type="button" class="secondary">Import AI file</button>
+          <input id="import-ai-file" type="file" accept=".csv,text/csv" hidden>
+        </div>
+        <p id="prompt-status" class="count" role="status"></p>
+        <p id="import-status" class="count" aria-live="polite"></p>
+
+        <div id="import-preview" hidden>
+          <h3>Addresses in the imported file</h3>
+          <p class="hint">Nothing is saved yet. New addresses are ticked. Where you already saved a
+            different address, tick the row to replace it. Check each address on the company's own website.</p>
+          <p id="import-summary" class="count" aria-live="polite"></p>
+          <div class="table-wrap" id="import-table-wrap">
+            <table id="import-table">
+              <thead><tr><th scope="col">Use</th><th scope="col">Company</th>
+                <th scope="col">Saved now</th><th scope="col">Address in the file</th></tr></thead>
+              <tbody id="import-rows"></tbody>
+            </table>
+          </div>
+          <details id="import-skipped-box" hidden>
+            <summary>Rows not offered</summary>
+            <ul id="import-skipped"></ul>
+          </details>
+          <div class="prompt-actions">
+            <button id="import-save" type="button">Save ticked addresses</button>
+            <button id="import-cancel" type="button" class="secondary">Cancel</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section id="step-6" class="step" aria-labelledby="step-6-title" hidden>
+      <h1 id="step-6-title" tabindex="-1">Send your requests</h1>
+      <p class="lead">Press <strong>Open in Gmail</strong>, check the message and send it there. Then
+        come back and press <strong>Mark as sent</strong>. The app cannot see your Gmail, so only you
+        can tell it. This saves today as the request date and starts the one-month deadline.</p>
+      <p id="draft-progress" class="count" aria-live="polite"></p>
+      <div class="table-wrap" id="draft-table-wrap">
+        <table id="draft-table">
+          <thead><tr><th scope="col">Company</th><th scope="col">Send to</th><th scope="col">Email</th></tr></thead>
+          <tbody id="draft-rows"></tbody>
+        </table>
+      </div>
+      <p id="draft-empty" class="note" hidden>No companies are decided Delete yet. Set a company's decision to Delete in step 4.</p>
+    </section>
+
+    <section id="step-7" class="step" aria-labelledby="step-7-title" hidden>
+      <h1 id="step-7-title" tabindex="-1">Track the replies</h1>
+      <p class="lead">Companies have one month to answer a request. To confirm a request went out,
+        upload a newer Gmail export in step 3 later: this page then shows whether your Sent mail has it.</p>
+      <div class="table-wrap" id="track-table-wrap">
+        <table id="track-table">
+          <thead><tr><th scope="col">Company</th><th scope="col">Request</th><th scope="col">Sent</th>
+            <th scope="col">Reply due</th><th scope="col">In your Sent mail</th><th scope="col">Since the request</th></tr></thead>
+          <tbody id="track-rows"></tbody>
+        </table>
+      </div>
+      <p id="track-empty" class="note" hidden>No requests are marked as sent yet. Send them in step 6, or enter a request date in a company's details in step 4.</p>
+    </section>
+
+    <div class="step-footer">
+      <button id="step-back" type="button" class="secondary">Back</button>
+      <button id="step-next" type="button">Continue</button>
+    </div>
+  </main>
+
+  <aside id="detail" hidden aria-labelledby="detail-title">
+    <div class="detail-head">
+      <h2 id="detail-title"></h2>
+      <button id="detail-close" type="button" aria-label="Close details">Close</button>
+    </div>
+    <dl id="detail-facts"></dl>
+
+    <form id="triage-form">
+      <h3>Your decision</h3>
+      <label>Decision
+        <select name="status">
+          <option value="">Not decided</option>
+          <option>Delete</option>
+          <option>Access request</option>
+          <option>Keep</option>
+          <option>Ignore</option>
+        </select>
+      </label>
+      <label>Request sent
+        <input type="date" name="request_sent">
+      </label>
+      <p>Deadline (one month after the request): <output id="deadline">not set</output></p>
+      <label>Notes
+        <textarea name="notes" rows="4" maxlength="2000"></textarea>
+      </label>
+      <div class="form-actions">
+        <button type="submit">Save</button>
+        <span id="save-status" role="status"></span>
+      </div>
+    </form>
+
+    <section id="letter" aria-labelledby="letter-title">
+      <h3 id="letter-title">Request letter</h3>
+      <p class="hint">Copy the text into an email from your own mail program. Nothing is sent
+        from here. The letter is signed with the name from step 1.</p>
+      <label>Type
+        <select id="letter-type"></select>
+      </label>
+      <label>Subject
+        <input id="letter-subject" type="text">
+      </label>
+      <label>Letter
+        <textarea id="letter-body" rows="14" spellcheck="false"></textarea>
+      </label>
+      <div class="form-actions">
+        <button id="copy-subject" type="button" class="secondary">Copy subject</button>
+        <button id="copy-letter" type="button">Copy letter</button>
+        <span id="copy-status" role="status"></span>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Keep personal data and VCS metadata out of the build context and image layers.
+.git
+*.mbox
+*.zip
+*.csv
+takeout*/
+data/
+results*
+triage*.json
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+docs/
+AGENTS.md
+.claude/
+# Desktop app packaging and builds: not part of the images.
+packaging/
+build/
+dist/
