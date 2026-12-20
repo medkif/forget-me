@@ -46,8 +46,16 @@ class BuildFilesTest(unittest.TestCase):
         self.assertEqual(steps, sorted(steps))
         self.assertIn("attest-build-provenance", RELEASE)
         self.assertIn("SHA256SUMS.txt", RELEASE)
+        self.assertIn("--notes-file packaging/release-notes.md", RELEASE)
         # Only the release job may write; the build job reads.
         self.assertRegex(RELEASE, r"(?m)^permissions:\n  contents: read$")
+
+    def test_release_notes_name_the_downloads(self):
+        notes = (PACKAGING / "release-notes.md").read_text(encoding="utf-8")
+        assets = re.findall(r"(?m)^\s+asset: (\S+)$", RELEASE)
+        self.assertEqual(len(assets), 2)
+        for asset in assets:
+            self.assertIn(asset, notes)
 
     def test_builds_are_ignored(self):
         for name in (".gitignore", ".dockerignore"):
